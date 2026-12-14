@@ -87,7 +87,9 @@ var coins: int = START_COINS
 var owned: Array = ["pistol"]
 var equipped: String = "pistol"
 var high_quality: bool = false   # false = max mobile FPS (recommended), true = shadows + extra lighting
-var sensitivity: float = 2.0    # 1.0 .. 4.0
+var sensitivity: float = 2.0    # 1.0 .. 4.0 touch look
+var gyro_enabled: bool = false
+var gyro_sensitivity: float = 1.0 # 0.2 .. 3.0 gyro multiplier
 var crouch_toggle: bool = false # false = hold (зажим), true = toggle (нажатие)
 var lean_toggle: bool = false   # false = hold (зажим), true = toggle (нажатие)
 var net_mode: String = "solo" # "solo", "host", "client"
@@ -112,6 +114,10 @@ func add_coins(amount: int) -> void:
 
 func set_sensitivity(val: float) -> void:
 	sensitivity = clampf(snappedf(val, 0.5), 1.0, 4.0)
+	save_game()
+
+func set_gyro_sensitivity(val: float) -> void:
+	gyro_sensitivity = clampf(snappedf(val, 0.1), 0.2, 3.0)
 	save_game()
 
 func buy(id: String) -> bool:
@@ -147,6 +153,8 @@ func save_game() -> void:
 	cfg.set_value("save", "equipped", equipped)
 	cfg.set_value("save", "high_quality", high_quality)
 	cfg.set_value("save", "sensitivity", sensitivity)
+	cfg.set_value("save", "gyro_enabled", gyro_enabled)
+	cfg.set_value("save", "gyro_sensitivity", gyro_sensitivity)
 	cfg.set_value("save", "crouch_toggle", crouch_toggle)
 	cfg.set_value("save", "lean_toggle", lean_toggle)
 	cfg.set_value("save", "crouch_toggle", crouch_toggle)
@@ -182,6 +190,8 @@ func load_game() -> void:
 		equipped = "pistol"
 	high_quality = bool(cfg.get_value("save", "high_quality", false))
 	sensitivity = clampf(float(cfg.get_value("save", "sensitivity", 2.0)), 1.0, 4.0)
+	gyro_enabled = bool(cfg.get_value("save", "gyro_enabled", false))
+	gyro_sensitivity = clampf(float(cfg.get_value("save", "gyro_sensitivity", 1.0)), 0.2, 3.0)
 	crouch_toggle = bool(cfg.get_value("save", "crouch_toggle", false))
 	lean_toggle = bool(cfg.get_value("save", "lean_toggle", false))
 	crouch_toggle = bool(cfg.get_value("save", "crouch_toggle", false))

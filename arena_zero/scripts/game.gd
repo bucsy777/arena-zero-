@@ -669,6 +669,8 @@ func _refresh_hud() -> void:
 	var ammo_text := "перезарядка..." if player.reloading else "%d / %d" % [player.ammo, int(w.mag)]
 	var lean_tag := "  [НАКЛ ◄]" if player.lean_factor < -0.25 else ("  [НАКЛ ►]" if player.lean_factor > 0.25 else "")
 	var mode_tag := ("  [ПРИЦЕЛ]" if player.is_aiming else ("  [СИДЯ]" if player.is_crouching else "")) + lean_tag
+	if GameState.gyro_enabled:
+		mode_tag += "  [ГИРО]"
 	ammo_label.text = "%s  %s%s" % [w.name, ammo_text, mode_tag]
 	var streak_tag := " • СЕРИЯ %d" % killstreak if killstreak >= 2 else ""
 	kills_label.text = "РАУНД %d • %s • [%d:%d] • Свои:%d Враги:%d%s" % [GameState.current_round, str(GameState.get_difficulty().get("name", "Средне")), GameState.score_alpha, GameState.score_bravo, _alive_allies.size(), _alive_enemies.size(), streak_tag]

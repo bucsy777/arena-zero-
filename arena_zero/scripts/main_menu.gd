@@ -250,6 +250,34 @@ func _ready() -> void:
 		lean_btn.text = _lean_text())
 	toggles_row.add_child(lean_btn)
 
+	var gyro_row := HBoxContainer.new()
+	gyro_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gyro_row.add_theme_constant_override("separation", 6)
+	right_box.add_child(gyro_row)
+	var gyro_toggle_btn := UI.make_button("ГИРО: " + ("ВКЛ" if GameState.gyro_enabled else "ВЫКЛ"), Vector2(0, 46), 16, GameState.gyro_enabled)
+	gyro_toggle_btn.toggle_mode = true
+	gyro_toggle_btn.button_pressed = GameState.gyro_enabled
+	gyro_toggle_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gyro_toggle_btn.pressed.connect(func():
+		GameState.gyro_enabled = not GameState.gyro_enabled
+		GameState.save_game()
+		gyro_toggle_btn.text = "ГИРО: " + ("ВКЛ" if GameState.gyro_enabled else "ВЫКЛ")
+		gyro_toggle_btn.button_pressed = GameState.gyro_enabled)
+	gyro_row.add_child(gyro_toggle_btn)
+	var gyro_value := UI.make_label("%.1fx" % GameState.gyro_sensitivity, 17, UI.TEXT_MAIN)
+	gyro_value.custom_minimum_size = Vector2(62, 44)
+	var gyro_minus := UI.make_button("−", Vector2(52, 46), 20, false)
+	gyro_minus.pressed.connect(func():
+		GameState.set_gyro_sensitivity(GameState.gyro_sensitivity - 0.2)
+		gyro_value.text = "%.1fx" % GameState.gyro_sensitivity)
+	gyro_row.add_child(gyro_minus)
+	gyro_row.add_child(gyro_value)
+	var gyro_plus := UI.make_button("+", Vector2(52, 46), 20, false)
+	gyro_plus.pressed.connect(func():
+		GameState.set_gyro_sensitivity(GameState.gyro_sensitivity + 0.2)
+		gyro_value.text = "%.1fx" % GameState.gyro_sensitivity)
+	gyro_row.add_child(gyro_plus)
+
 	_quality_btn = UI.make_button(_quality_text(), Vector2(0, 48), 19, false)
 	_quality_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_quality_btn.pressed.connect(func():

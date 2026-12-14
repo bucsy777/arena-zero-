@@ -194,8 +194,16 @@ func _physics_process(delta: float) -> void:
 		_pitch = clampf(_pitch - (old_p - _recoil_pitch), -1.4, 1.4)
 		rotate_y(old_y - _recoil_yaw)
 
-	# Look
+	# Touch drag plus optional Android gyroscope aim. Gyro reports angular speed in rad/sec.
 	var look := controls.consume_look()
+	if GameState.gyro_enabled and OS.has_feature("android"):
+		var gyro := Input.get_gyroscope()
+		var gyro_x := -gyro.y
+		var gyro_y := gyro.x
+		var deadzone := 0.025
+		gyro_x = signf(gyro_x) * maxf(0.0, absf(gyro_x) - deadzone)
+		gyro_y = signf(gyro_y) * maxf(0.0, absf(gyro_y) - deadzone)
+		look += Vector2(gyro_x, gyro_y) * delta * GameState.gyro_sensitivity * 1.6 / LOOK_SENS
 	rotate_y(-look.x * LOOK_SENS)
 	_pitch = clampf(_pitch - look.y * LOOK_SENS, -1.4, 1.4)
 	camera.rotation.x = _pitch
