@@ -308,7 +308,7 @@ func _fire(dist: float, cfg: Dictionary) -> void:
 		target_pos = (aim_node as Player).camera.global_position
 	else:
 		target_pos = aim_node.global_position + Vector3(0.0, 1.45, 0.0)
-	var spread_r := 0.25 if str(cfg.get("id", "medium")) == "hard" else 0.65
+	var spread_r := 0.42 if str(cfg.get("id", "medium")) == "hard" else 0.85
 	var aim := target_pos if hit else target_pos + Vector3(randf_range(-spread_r, spread_r), randf_range(-0.45, 0.45), randf_range(-spread_r, spread_r))
 	var muzzle := (_gun_model.get_node("Muzzle") as Node3D).global_position
 	_flash.visible = true
@@ -316,7 +316,7 @@ func _fire(dist: float, cfg: Dictionary) -> void:
 	Fx.tracer(get_parent(), muzzle, muzzle + (aim - muzzle).normalized() * minf(muzzle.distance_to(aim), 60.0), Color(1.0, 0.55, 0.35))
 	if hit:
 		var dmg := randf_range(bot_damage_min, bot_damage_max)
-		var is_hs := randf() < (0.28 if str(cfg.get("id", "medium")) == "hard" else 0.12)
+		var is_hs := randf() < (0.14 if str(cfg.get("id", "medium")) == "hard" else 0.07)
 		if is_hs:
 			dmg *= 1.35
 		if aim_node is Player:

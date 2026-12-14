@@ -56,6 +56,11 @@ var _flash: Node3D
 var _flash_t := 0.0
 var _shake := 0.0
 var _bob_t := 0.0
+var _death_animating := false
+var _death_anim_time := 0.0
+var _death_start_pitch := 0.0
+var _death_start_roll := 0.0
+var _death_start_eye_y := STAND_EYE_Y
 var _gun_hip := Vector3(0.17, -0.20, -0.42)
 var _gun_ads := Vector3(0.0, -0.135, -0.34)
 
@@ -125,9 +130,49 @@ func take_damage(amount: float) -> void:
 	stats_changed.emit()
 	if health <= 0.0:
 		active = false
+		_begin_death_animation()
 		died.emit()
 
+func _begin_death_animation() -> void:
+	_death_animating = true
+	_death_anim_time = 0.0
+	_death_start_pitch = camera.rotation.x
+	_death_start_roll = camera.rotation.z
+	_death_start_eye_y = camera.position.y
+	_shake = 0.45
+
+func reset_for_round() -> void:
+	health = MAX_HEALTH
+	active = true
+	reloading = false
+	ammo = int(weapon.get("mag", 0))
+	is_crouching = false
+	is_aiming = false
+	lean_factor = 0.0
+	_pitch = 0.0
+	_recoil_pitch = 0.0
+	_recoil_yaw = 0.0
+	_death_animating = false
+	_death_anim_time = 0.0
+	camera.position = Vector3(0.0, STAND_EYE_Y, 0.0)
+	camera.rotation = Vector3.ZERO
+	camera.current = true
+	_gun.visible = true
+	_gun.position = _gun_hip
+	if controls != null:
+		controls.reset()
+	stats_changed.emit()
+
 func _process(delta: float) -> void:
+	if _death_animating:
+		_death_anim_time += delta
+		var fall := clampf(_death_anim_time / 0.95, 0.0, 1.0)
+		fall = fall * fall * (3.0 - 2.0 * fall)
+		camera.position.y = lerpf(_death_start_eye_y, _death_start_eye_y - 0.48, fall)
+		camera.rotation.x = _death_start_pitch + deg_to_rad(42.0) * fall
+		camera.rotation.z = _death_start_roll + deg_to_rad(24.0) * fall
+		_gun.position = _gun_hip + Vector3(0.04 * fall, -0.18 * fall, 0.12 * fall)
+		return
 	is_aiming = controls != null and controls.aiming and not reloading
 	is_crouching = controls != null and controls.crouching
 

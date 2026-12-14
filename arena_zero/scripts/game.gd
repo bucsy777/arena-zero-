@@ -765,12 +765,27 @@ func _on_player_died() -> void:
 	if controls != null:
 		controls.reset()
 	_push_killfeed("Враг", "Устранение", "Вы выбыли — выберите действие", true)
+	_show_death_notice()
 	if _spectate_panel != null:
 		_spectate_panel.visible = true
 		_spectate_info_lbl.text = "ВЫ ВЫБЫЛИ • РАУНД %d/%d ПРОДОЛЖАЕТСЯ" % [GameState.current_round, GameState.MAX_ROUNDS]
 	_refresh_hud()
 
+func _show_death_notice() -> void:
+	var label := UI.make_label("ВЫ УБИТЫ", 42, Color(1.0, 0.28, 0.22))
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.modulate.a = 0.0
+	hud.add_child(label)
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	label.offset_top = -30.0
+	var tw := create_tween()
+	tw.tween_property(label, "modulate:a", 1.0, 0.18)
+	tw.tween_interval(0.75)
+	tw.tween_property(label, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(label.queue_free)
+
 func _get_all_living_bots() -> Array[Bot]:
+
 	var list: Array[Bot] = []
 	for a in _alive_allies:
 		if is_instance_valid(a) and a.is_alive():
@@ -850,12 +865,11 @@ func _start_round_5v5() -> void:
 	_alive_allies.clear()
 
 	if player != null:
-		player.health = Player.MAX_HEALTH
-		player.active = true
+		player.reset_for_round()
 		player.position = Vector3(0, 0.05, 24)
 		player.velocity = Vector3.ZERO
-		if player.camera != null:
-			player.camera.current = true
+	if controls != null:
+		controls.visible = true
 
 	var diff_cfg: Dictionary = GameState.get_difficulty()
 	var ally_spawns := [
@@ -922,9 +936,49 @@ func _advance_or_finish_match() -> void:
 		var won_match := GameState.score_alpha > GameState.score_bravo
 		_finish(won_match)
 		return
+	await _play_round_transition()
+	if finished:
+		return
 	GameState.current_round += 1
 	_start_round_5v5()
 
+func _play_round_transition() -> void:
+	if player != null:
+		player.active = false
+	if controls != null:
+		controls.reset()
+		controls.visible = false
+	var shade := ColorRect.new()
+	shade.color = Color(0.02, 0.03, 0.06, 0.0)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var title := UI.make_label("РАУНД %d ЗАВЕРШЁН" % GameState.current_round, 40, UI.ACCENT)
+	var score := UI.make_label("%d  :  %d\nСЛЕДУЮЩИЙ РАУНД" % [GameState.score_alpha, GameState.score_bravo], 28, UI.TEXT_MAIN)
+	title.modulate.a = 0.0
+	score.modulate.a = 0.0
+	shade.add_child(title)
+	shade.add_child(score)
+	title.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	title.anchor_top = 0.39
+	title.anchor_bottom = 0.55
+	title.offset_left = -360.0
+	title.offset_right = 360.0
+	score.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	score.anchor_top = 0.52
+	score.anchor_bottom = 0.72
+	score.offset_left = -300.0
+	score.offset_right = 300.0
+	var tw := create_tween()
+	tw.tween_property(shade, "color:a", 0.72, 0.22)
+	tw.parallel().tween_property(title, "modulate:a", 1.0, 0.24)
+	tw.parallel().tween_property(score, "modulate:a", 1.0, 0.24)
+	tw.tween_interval(1.05)
+	tw.tween_property(shade, "color:a", 0.0, 0.35)
+	tw.parallel().tween_property(title, "modulate:a", 0.0, 0.35)
+	tw.parallel().tween_property(score, "modulate:a", 0.0, 0.35)
+	await tw.finished
+	shade.queue_free()
 
 func _finish(won: bool) -> void:
 	if finished:

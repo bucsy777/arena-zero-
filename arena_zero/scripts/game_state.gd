@@ -37,9 +37,9 @@ const MAPS := [
 ]
 
 const DIFFICULTIES := [
-	{"id": "easy", "name": "Легко", "hp": 65.0, "speed": 3.1, "dmg_min": 5.0, "dmg_max": 9.0, "acc": 0.42, "cd_min": 0.85, "cd_max": 1.45},
-	{"id": "medium", "name": "Средне", "hp": 95.0, "speed": 4.3, "dmg_min": 9.0, "dmg_max": 15.0, "acc": 0.66, "cd_min": 0.52, "cd_max": 0.95},
-	{"id": "hard", "name": "Сложно", "hp": 130.0, "speed": 5.5, "dmg_min": 14.0, "dmg_max": 22.0, "acc": 0.88, "cd_min": 0.30, "cd_max": 0.58},
+	{"id": "easy", "name": "Легко", "hp": 55.0, "speed": 2.7, "dmg_min": 3.0, "dmg_max": 6.0, "acc": 0.28, "cd_min": 1.10, "cd_max": 1.80},
+	{"id": "medium", "name": "Средне", "hp": 75.0, "speed": 3.4, "dmg_min": 5.0, "dmg_max": 8.0, "acc": 0.42, "cd_min": 0.85, "cd_max": 1.35},
+	{"id": "hard", "name": "Сложно", "hp": 100.0, "speed": 4.3, "dmg_min": 8.0, "dmg_max": 12.0, "acc": 0.62, "cd_min": 0.65, "cd_max": 1.00},
 ]
 
 const MAX_ROUNDS := 7
@@ -47,7 +47,7 @@ const WINS_TO_MATCH := 4
 const TEAM_SIZE := 5
 
 var selected_map_id: String = "arena"
-var bot_difficulty: String = "medium"
+var bot_difficulty: String = "easy"
 var current_round: int = 1
 var score_alpha: int = 0
 var score_bravo: int = 0
