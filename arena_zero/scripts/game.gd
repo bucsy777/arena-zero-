@@ -76,6 +76,8 @@ var _popup_timer := 0.0
 var _peer: ENetMultiplayerPeer
 var _remote_players: Dictionary = {}
 var _net_sync_timer := 0.0
+var _net_status := ""
+var _net_status_label: Label
 
 func _ready() -> void:
 	randomize()
@@ -100,25 +102,53 @@ func _exit_tree() -> void:
 		multiplayer.multiplayer_peer = null
 
 func _setup_lan_if_needed() -> void:
+	if GameState.net_mode == "solo":
+		_net_status = "СОЛО"
+		return
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	if GameState.net_mode == "host":
 		_peer = ENetMultiplayerPeer.new()
 		var err := _peer.create_server(GameState.lan_port, 8)
 		if err == OK:
 			multiplayer.multiplayer_peer = _peer
-			multiplayer.peer_connected.connect(_on_peer_connected)
-			multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+			_net_status = "ХОСТ • порт %d • ждём игрока" % GameState.lan_port
+		else:
+			_net_status = "ОШИБКА ХОСТА: %s" % error_string(err)
 	elif GameState.net_mode == "client":
 		_peer = ENetMultiplayerPeer.new()
-		var ip := GameState.lan_ip if GameState.lan_ip != "" else "127.0.0.1"
+		var ip := GameState.lan_ip.strip_edges()
+		if ip.is_empty():
+			_net_status = "УКАЖИТЕ IP ХОСТА"
+			return
+		multiplayer.connected_to_server.connect(_on_connection_succeeded)
+		multiplayer.connection_failed.connect(_on_connection_failed)
+		multiplayer.server_disconnected.connect(_on_server_disconnected)
 		var err := _peer.create_client(ip, GameState.lan_port)
 		if err == OK:
 			multiplayer.multiplayer_peer = _peer
-			multiplayer.peer_disconnected.connect(func(_id): _on_peer_disconnected(_id))
+			_net_status = "ПОДКЛЮЧЕНИЕ К %s…" % ip
+		else:
+			_net_status = "ОШИБКА ПОДКЛЮЧЕНИЯ: %s" % error_string(err)
+
+func _on_connection_succeeded() -> void:
+	_net_status = "В СЕТИ • подключено к хосту"
+	_on_peer_connected(1)
+
+func _on_connection_failed() -> void:
+	_net_status = "НЕ УДАЛОСЬ ПОДКЛЮЧИТЬСЯ • проверьте IP, Wi-Fi и порт"
+
+func _on_server_disconnected() -> void:
+	_net_status = "СВЯЗЬ С ХОСТОМ ПОТЕРЯНА"
+	for peer_id in _remote_players.keys():
+		_on_peer_disconnected(int(peer_id))
 
 func _on_peer_connected(id: int) -> void:
 	if id == multiplayer.get_unique_id():
 		return
 	_spawn_remote_player(id)
+	if GameState.net_mode == "host":
+		_net_status = "ИГРОК #%d ПОДКЛЮЧЁН" % id
 	_push_killfeed("Сеть", "LAN", "Игрок #%d вошёл" % id, false)
 
 func _on_peer_disconnected(id: int) -> void:
@@ -146,6 +176,8 @@ func _spawn_remote_player(id: int) -> void:
 	Kit.box(body, Vector3(0.46, 0.55, 0.28), Vector3(0, 1.15, 0), Mats.camo(), Vector3.ZERO, false)
 	Kit.sphere(body, 0.14, Vector3(0, 1.62, 0), Mats.skin(), Vector3.ONE, 10, false)
 	body.position = Vector3(0, 0.1, 18)
+	body.set_meta("net_target_pos", body.position)
+	body.set_meta("net_target_yaw", 0.0)
 	add_child(body)
 	_remote_players[id] = body
 
@@ -172,6 +204,15 @@ func _process(delta: float) -> void:
 	if _net_sync_timer <= 0.0:
 		_net_sync_timer = 0.05
 		_sync_lan_state()
+	for peer_id in _remote_players.keys():
+		var remote: Node3D = _remote_players[peer_id]
+		if is_instance_valid(remote):
+			var target_pos: Vector3 = remote.get_meta("net_target_pos", remote.global_position)
+			var target_yaw: float = float(remote.get_meta("net_target_yaw", remote.rotation.y))
+			remote.global_position = remote.global_position.lerp(target_pos, minf(1.0, delta * 14.0))
+			remote.rotation.y = lerp_angle(remote.rotation.y, target_yaw, minf(1.0, delta * 14.0))
+	if _net_status_label != null:
+		_net_status_label.text = _net_status
 	_update_spectate_camera()
 	_check_round_state_5v5()
 
@@ -440,8 +481,8 @@ func _rpc_peer_transform(pos: Vector3, yaw: float) -> void:
 		_spawn_remote_player(sender)
 	var p_node: Node3D = _remote_players[sender]
 	if is_instance_valid(p_node):
-		p_node.global_position = pos
-		p_node.rotation.y = yaw
+		p_node.set_meta("net_target_pos", pos)
+		p_node.set_meta("net_target_yaw", yaw)
 
 func _on_player_damaged() -> void:
 	vignette.color.a = 0.4
@@ -495,6 +536,15 @@ func _build_hud() -> void:
 	ammo_label = _hud_label(HORIZONTAL_ALIGNMENT_RIGHT, VERTICAL_ALIGNMENT_TOP, 30)
 	crosshair = _hud_label(HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER, 44)
 	crosshair.text = "+"
+	_net_status_label = UI.make_label(_net_status, 15, UI.TEXT_MUTED)
+	_net_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_net_status_label.visible = GameState.net_mode != "solo"
+	hud.add_child(_net_status_label)
+	_net_status_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	_net_status_label.offset_left = 24.0
+	_net_status_label.offset_top = 82.0
+	_net_status_label.offset_right = 460.0
+	_net_status_label.offset_bottom = 110.0
 
 	# Damage / Headshot indicator just above crosshair
 	hit_popup = Label.new()
