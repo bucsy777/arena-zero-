@@ -199,7 +199,8 @@ func _physics_process(delta: float) -> void:
 	if GameState.gyro_enabled and OS.has_feature("android"):
 		var gyro := Input.get_gyroscope()
 		var gyro_x := -gyro.y
-		var gyro_y := gyro.x
+		# Invert pitch: tilting the top of the phone down should aim down, not up.
+		var gyro_y := -gyro.x
 		var deadzone := 0.025
 		gyro_x = signf(gyro_x) * maxf(0.0, absf(gyro_x) - deadzone)
 		gyro_y = signf(gyro_y) * maxf(0.0, absf(gyro_y) - deadzone)
