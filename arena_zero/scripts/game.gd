@@ -78,6 +78,9 @@ var _remote_players: Dictionary = {}
 var _net_sync_timer := 0.0
 var _net_status := ""
 var _net_status_label: Label
+var _network_peer_health: Dictionary = {}
+var _pending_pvp_shots: Array[Dictionary] = []
+var _network_shot_times: Dictionary = {}
 
 func _ready() -> void:
 	randomize()
@@ -95,6 +98,14 @@ func _ready() -> void:
 	_start_round_5v5()
 	_refresh_hud()
 
+func _physics_process(_delta: float) -> void:
+	if not multiplayer.is_server() or _pending_pvp_shots.is_empty():
+		return
+	var shots := _pending_pvp_shots.duplicate()
+	_pending_pvp_shots.clear()
+	for shot in shots:
+		_resolve_pvp_shot(int(shot.shooter_id), shot.origin, shot.direction, float(shot.damage), float(shot.head_mult), float(shot.spread), int(shot.pellets))
+
 func _exit_tree() -> void:
 	DisplayServer.screen_set_keep_on(false)
 	if multiplayer.multiplayer_peer != null:
@@ -109,7 +120,7 @@ func _setup_lan_if_needed() -> void:
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	if GameState.net_mode == "host":
 		_peer = ENetMultiplayerPeer.new()
-		var err := _peer.create_server(GameState.lan_port, 8)
+		var err := _peer.create_server(GameState.lan_port, 1)
 		if err == OK:
 			multiplayer.multiplayer_peer = _peer
 			_net_status = "ХОСТ • порт %d • ждём игрока" % GameState.lan_port
@@ -148,8 +159,11 @@ func _on_peer_connected(id: int) -> void:
 		return
 	_spawn_remote_player(id)
 	if GameState.net_mode == "host":
-		_net_status = "ИГРОК #%d ПОДКЛЮЧЁН" % id
-	_push_killfeed("Сеть", "LAN", "Игрок #%d вошёл" % id, false)
+		_net_status = "СОПЕРНИК #%d ПОДКЛЮЧЁН • LAN 1v1" % id
+		_network_peer_health[id] = 100.0
+		if multiplayer.is_server():
+			rpc_id(id, "_rpc_network_round_state", GameState.score_alpha, GameState.score_bravo, GameState.current_round)
+	_push_killfeed("Сеть", "LAN 1v1", "Игрок #%d вошёл" % id, false)
 
 func _on_peer_disconnected(id: int) -> void:
 	if _remote_players.has(id):
@@ -157,6 +171,10 @@ func _on_peer_disconnected(id: int) -> void:
 		if is_instance_valid(p_node):
 			p_node.queue_free()
 		_remote_players.erase(id)
+	_network_peer_health.erase(id)
+	_network_shot_times.erase(id)
+	if GameState.net_mode == "host":
+		_net_status = "СОПЕРНИК ОТКЛЮЧИЛСЯ • ждём переподключение"
 	_push_killfeed("Сеть", "LAN", "Игрок #%d вышел" % id, false)
 
 func _spawn_remote_player(id: int) -> void:
@@ -164,6 +182,7 @@ func _spawn_remote_player(id: int) -> void:
 		return
 	var body := CharacterBody3D.new()
 	body.name = "Peer_%d" % id
+	body.set_meta("peer_id", id)
 	body.collision_layer = 4
 	body.collision_mask = 1
 	var cs := CollisionShape3D.new()
@@ -175,9 +194,10 @@ func _spawn_remote_player(id: int) -> void:
 	body.add_child(cs)
 	Kit.box(body, Vector3(0.46, 0.55, 0.28), Vector3(0, 1.15, 0), Mats.camo(), Vector3.ZERO, false)
 	Kit.sphere(body, 0.14, Vector3(0, 1.62, 0), Mats.skin(), Vector3.ONE, 10, false)
-	body.position = Vector3(0, 0.1, 18)
+	body.position = Vector3(0, 0.05, -24 if id != 1 else 24)
+	body.rotation.y = PI if id != 1 else 0.0
 	body.set_meta("net_target_pos", body.position)
-	body.set_meta("net_target_yaw", 0.0)
+	body.set_meta("net_target_yaw", body.rotation.y)
 	add_child(body)
 	_remote_players[id] = body
 
@@ -463,6 +483,7 @@ func _build_player_and_controls() -> void:
 	player.stats_changed.connect(_refresh_hud)
 	player.damaged.connect(_on_player_damaged)
 	player.hit_confirmed.connect(_on_player_hit)
+	player.weapon_fired.connect(_on_player_weapon_fired)
 	player.died.connect(_on_player_died)
 
 func _sync_lan_state() -> void:
@@ -483,6 +504,156 @@ func _rpc_peer_transform(pos: Vector3, yaw: float) -> void:
 	if is_instance_valid(p_node):
 		p_node.set_meta("net_target_pos", pos)
 		p_node.set_meta("net_target_yaw", yaw)
+
+func _on_player_weapon_fired(origin: Vector3, direction: Vector3, spread: float, pellets: int, weapon_id: String) -> void:
+	if GameState.net_mode == "solo" or not GameState.WEAPONS.has(weapon_id):
+		return
+	var weapon_cfg: Dictionary = GameState.WEAPONS[weapon_id]
+	var damage := float(weapon_cfg.damage)
+	var head_mult := float(weapon_cfg.head_mult)
+	var safe_spread := clampf(spread, 0.0, float(weapon_cfg.spread) * 2.0)
+	var safe_pellets := clampi(pellets, 1, int(weapon_cfg.pellets))
+	if multiplayer.is_server():
+		_resolve_pvp_shot(1, origin, direction, damage, head_mult, safe_spread, safe_pellets)
+	elif multiplayer.multiplayer_peer != null and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+		rpc_id(1, "_rpc_submit_pvp_shot", origin, direction, safe_spread, safe_pellets, weapon_id)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_submit_pvp_shot(origin: Vector3, direction: Vector3, spread: float, pellets: int, weapon_id: String) -> void:
+	if not multiplayer.is_server() or _round_ending:
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if sender <= 1 or not _remote_players.has(sender) or not GameState.WEAPONS.has(weapon_id):
+		return
+	var weapon_cfg: Dictionary = GameState.WEAPONS[weapon_id]
+	var now := Time.get_ticks_msec() / 1000.0
+	var fire_rate := float(weapon_cfg.rate) * 0.82
+	if now - float(_network_shot_times.get(sender, 0.0)) < fire_rate:
+		return
+	_network_shot_times[sender] = now
+	var shooter: Node3D = _remote_players[sender]
+	var expected_origin := shooter.global_position + Vector3(0, 1.6, 0)
+	if origin.distance_to(expected_origin) > 2.5 or direction.length_squared() < 0.8:
+		return
+	_pending_pvp_shots.append({
+		"shooter_id": sender,
+		"origin": origin,
+		"direction": direction.normalized(),
+		"damage": float(weapon_cfg.damage),
+		"head_mult": float(weapon_cfg.head_mult),
+		"spread": clampf(spread, 0.0, float(weapon_cfg.spread) * 2.0),
+		"pellets": clampi(pellets, 1, int(weapon_cfg.pellets)),
+	})
+
+func _resolve_pvp_shot(shooter_id: int, origin: Vector3, direction: Vector3, damage: float, head_mult: float, spread: float, pellets: int) -> void:
+	if _round_ending or not multiplayer.is_server():
+		return
+	var shooter_body: CollisionObject3D = player if shooter_id == 1 else _remote_players.get(shooter_id)
+	if shooter_body == null:
+		return
+	var forward := direction.normalized()
+	var right := forward.cross(Vector3.UP).normalized()
+	if right.length_squared() < 0.01:
+		right = Vector3.RIGHT
+	var up := right.cross(forward).normalized()
+	var ray_mask := 1 | 2 | 4 | 8
+	for pellet in range(clampi(pellets, 1, 12)):
+		var ray_dir := (forward + right * randf_range(-spread, spread) + up * randf_range(-spread, spread)).normalized()
+		var ray_end := origin + ray_dir * 80.0
+		var query := PhysicsRayQueryParameters3D.create(origin, ray_end, ray_mask, [shooter_body.get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		var tracer_end: Vector3 = hit.position if not hit.is_empty() else ray_end
+		Fx.tracer(self, origin, tracer_end, Color(1.0, 0.67, 0.34))
+		for peer_id in multiplayer.get_peers():
+			if int(peer_id) != shooter_id:
+				rpc_id(int(peer_id), "_rpc_play_pvp_tracer", origin, tracer_end)
+		if hit.is_empty():
+			continue
+		var collider: Object = hit.collider
+		var target_id := 0
+		var target_node: Node3D
+		if collider == player:
+			target_id = 1
+			target_node = player
+		elif collider is Node3D and collider.has_meta("peer_id"):
+			target_id = int(collider.get_meta("peer_id"))
+			target_node = collider as Node3D
+		if target_id <= 0 or target_id == shooter_id or target_node == null:
+			continue
+		var headshot := hit.position.y - target_node.global_position.y > 1.42
+		var dealt := damage * (head_mult if headshot else 1.0)
+		var old_health := float(_network_peer_health.get(target_id, 100.0))
+		var new_health := maxf(0.0, old_health - dealt)
+		_network_peer_health[target_id] = new_health
+		if target_id == 1:
+			player.take_damage(dealt)
+		else:
+			rpc_id(target_id, "_rpc_apply_pvp_damage", dealt)
+		if shooter_id == 1:
+			player.hit_confirmed.emit(headshot, dealt, hit.position)
+		else:
+			rpc_id(shooter_id, "_rpc_pvp_hit_confirmed", headshot, dealt, hit.position)
+		if new_health <= 0.0:
+			_end_pvp_round(shooter_id, headshot)
+			return
+
+@rpc("authority", "call_remote", "unreliable")
+func _rpc_play_pvp_tracer(origin: Vector3, endpoint: Vector3) -> void:
+	Fx.tracer(self, origin, endpoint, Color(1.0, 0.67, 0.34))
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_apply_pvp_damage(amount: float) -> void:
+	if player != null:
+		player.take_damage(amount)
+
+@rpc("authority", "call_remote", "unreliable")
+func _rpc_pvp_hit_confirmed(is_headshot: bool, amount: float, hit_pos: Vector3) -> void:
+	if player != null:
+		player.hit_confirmed.emit(is_headshot, amount, hit_pos)
+
+func _end_pvp_round(winner_id: int, was_headshot: bool) -> void:
+	if _round_ending or not multiplayer.is_server():
+		return
+	_round_ending = true
+	if winner_id == 1:
+		GameState.score_alpha += 1
+		kills += 1
+		killstreak += 1
+		best_killstreak = maxi(best_killstreak, killstreak)
+		if was_headshot:
+			headshot_kills += 1
+	else:
+		GameState.score_bravo += 1
+		killstreak = 0
+	_push_killfeed("Игрок #%d" % winner_id, "LAN 1v1", "ПОБЕДА В РАУНДЕ", was_headshot)
+	rpc("_rpc_network_round_end", GameState.score_alpha, GameState.score_bravo, GameState.current_round, winner_id, was_headshot)
+	_refresh_hud()
+	_advance_or_finish_match()
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_network_round_state(score_a: int, score_b: int, round_number: int) -> void:
+	GameState.score_alpha = score_a
+	GameState.score_bravo = score_b
+	GameState.current_round = round_number
+	_refresh_hud()
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_network_round_end(score_a: int, score_b: int, round_number: int, winner_id: int, was_headshot: bool) -> void:
+	GameState.score_alpha = score_a
+	GameState.score_bravo = score_b
+	GameState.current_round = round_number
+	if winner_id == multiplayer.get_unique_id():
+		kills += 1
+		killstreak += 1
+		best_killstreak = maxi(best_killstreak, killstreak)
+		if was_headshot:
+			headshot_kills += 1
+	else:
+		killstreak = 0
+	if not _round_ending:
+		_round_ending = true
+		call_deferred("_advance_or_finish_match")
+	_refresh_hud()
 
 func _on_player_damaged() -> void:
 	vignette.color.a = 0.4
@@ -723,7 +894,10 @@ func _refresh_hud() -> void:
 		mode_tag += "  [ГИРО]"
 	ammo_label.text = "%s  %s%s" % [w.name, ammo_text, mode_tag]
 	var streak_tag := " • СЕРИЯ %d" % killstreak if killstreak >= 2 else ""
-	kills_label.text = "РАУНД %d • %s • [%d:%d] • Свои:%d Враги:%d%s" % [GameState.current_round, str(GameState.get_difficulty().get("name", "Средне")), GameState.score_alpha, GameState.score_bravo, _alive_allies.size(), _alive_enemies.size(), streak_tag]
+	if GameState.net_mode == "solo":
+		kills_label.text = "РАУНД %d • %s • [%d:%d] • Свои:%d Враги:%d%s" % [GameState.current_round, str(GameState.get_difficulty().get("name", "Средне")), GameState.score_alpha, GameState.score_bravo, _alive_allies.size(), _alive_enemies.size(), streak_tag]
+	else:
+		kills_label.text = "LAN 1v1 • РАУНД %d • [%d:%d]" % [GameState.current_round, GameState.score_alpha, GameState.score_bravo]
 	if sens_val_btn != null:
 		sens_val_btn.text = _sens_label()
 
@@ -832,8 +1006,13 @@ func _on_player_died() -> void:
 	_player_down = true
 	if controls != null:
 		controls.reset()
-	_push_killfeed("Враг", "Устранение", "Вы выбыли — выберите действие", true)
+	_push_killfeed("Соперник", "Устранение", "Вы выбыли", true)
 	_show_death_notice()
+	if GameState.net_mode != "solo":
+		if _spectate_panel != null:
+			_spectate_panel.visible = false
+		_refresh_hud()
+		return
 	if _spectate_panel != null:
 		_spectate_panel.visible = true
 		_spectate_info_lbl.text = "ВЫ ВЫБЫЛИ • РАУНД %d/%d ПРОДОЛЖАЕТСЯ" % [GameState.current_round, GameState.MAX_ROUNDS]
@@ -934,10 +1113,21 @@ func _start_round_5v5() -> void:
 
 	if player != null:
 		player.reset_for_round()
-		player.position = Vector3(0, 0.05, 24)
+		var client_side := GameState.net_mode != "solo" and not multiplayer.is_server()
+		player.position = Vector3(0, 0.05, -24 if client_side else 24)
+		player.rotation.y = PI if client_side else 0.0
 		player.velocity = Vector3.ZERO
 	if controls != null:
 		controls.visible = true
+
+	if GameState.net_mode != "solo":
+		_network_peer_health.clear()
+		if multiplayer.is_server():
+			_network_peer_health[1] = 100.0
+			for peer_id in _remote_players.keys():
+				_network_peer_health[int(peer_id)] = 100.0
+		_refresh_hud()
+		return
 
 	var diff_cfg: Dictionary = GameState.get_difficulty()
 	var ally_spawns := [
@@ -979,6 +1169,9 @@ func _on_ally_died(ally: Bot, _w: String, was_hs: bool) -> void:
 
 func _check_round_state_5v5() -> void:
 	if finished or _round_ending:
+		return
+	if GameState.net_mode != "solo":
+		_refresh_hud()
 		return
 	_alive_enemies = _alive_enemies.filter(func(b): return is_instance_valid(b) and b.is_alive())
 	_alive_allies = _alive_allies.filter(func(a): return is_instance_valid(a) and a.is_alive())

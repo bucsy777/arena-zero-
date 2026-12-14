@@ -38,7 +38,7 @@ func _ready() -> void:
 	title_box.add_theme_constant_override("separation", 2)
 	top_row.add_child(title_box)
 
-	var tag := UI.make_label("TACTICAL 5v5 • 7 РАУНДОВ • 7 КАРТ • ЛЕГКО / СРЕДНЕ / СЛОЖНО", 13, UI.ACCENT)
+	var tag := UI.make_label("TACTICAL FPS • 7 РАУНДОВ • 7 КАРТ • LAN 1v1", 13, UI.ACCENT)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	title_box.add_child(tag)
 
@@ -109,7 +109,7 @@ func _ready() -> void:
 	map_row.add_child(map_lbl)
 	map_row.add_child(map_next)
 
-	left_box.add_child(UI.make_label("СЛОЖНОСТЬ БОТОВ (СОЛО И 5v5)", 15, UI.ACCENT))
+	left_box.add_child(UI.make_label("СЛОЖНОСТЬ БОТОВ (СОЛО)", 15, UI.ACCENT))
 
 	var diff_row := HBoxContainer.new()
 	diff_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -147,9 +147,9 @@ func _ready() -> void:
 	net_row.add_theme_constant_override("separation", 8)
 	left_box.add_child(net_row)
 
-	var solo_btn := UI.make_button("СОЛО 5v5", Vector2(130, 44), 17, GameState.net_mode == "solo")
-	var host_btn := UI.make_button("ХОСТ", Vector2(120, 44), 17, GameState.net_mode == "host")
-	var join_btn := UI.make_button("К ДРУГУ", Vector2(130, 44), 17, GameState.net_mode == "client")
+	var solo_btn := UI.make_button("СОЛО БОТЫ", Vector2(130, 44), 16, GameState.net_mode == "solo")
+	var host_btn := UI.make_button("ХОСТ 1v1", Vector2(120, 44), 16, GameState.net_mode == "host")
+	var join_btn := UI.make_button("ВХОД 1v1", Vector2(130, 44), 16, GameState.net_mode == "client")
 	net_row.add_child(solo_btn)
 	net_row.add_child(host_btn)
 	net_row.add_child(join_btn)
@@ -180,7 +180,7 @@ func _ready() -> void:
 	spacer_l.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left_box.add_child(spacer_l)
 
-	var play := UI.make_button("ИГРАТЬ (5v5 • 7 РАУНДОВ)", Vector2(0, 62), 24, true)
+	var play := UI.make_button("ИГРАТЬ • 7 РАУНДОВ", Vector2(0, 62), 24, true)
 	play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	play.pressed.connect(func():
 		GameState.lan_ip = ip_input.text.strip_edges()

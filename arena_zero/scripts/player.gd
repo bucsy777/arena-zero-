@@ -7,6 +7,7 @@ extends CharacterBody3D
 signal stats_changed
 signal damaged
 signal hit_confirmed(is_headshot: bool, dmg: float, world_pos: Vector3)
+signal weapon_fired(origin: Vector3, direction: Vector3, spread: float, pellets: int, weapon_id: String)
 signal died
 
 const SPEED := 6.0
@@ -356,6 +357,8 @@ func _shoot() -> void:
 	var muzzle := (_model.get_node("Muzzle") as Node3D).global_position
 	var origin := camera.global_position
 	var basis := camera.global_transform.basis
+	if GameState.net_mode != "solo":
+		weapon_fired.emit(origin, -basis.z, spread, pellets, weapon_id)
 	var space := get_world_3d().direct_space_state
 	var world := get_parent()
 	var any_hit := false
