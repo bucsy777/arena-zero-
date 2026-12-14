@@ -192,8 +192,36 @@ func _spawn_remote_player(id: int) -> void:
 	cs.shape = cap
 	cs.position.y = 0.8
 	body.add_child(cs)
-	Kit.box(body, Vector3(0.46, 0.55, 0.28), Vector3(0, 1.15, 0), Mats.camo(), Vector3.ZERO, false)
-	Kit.sphere(body, 0.14, Vector3(0, 1.62, 0), Mats.skin(), Vector3.ONE, 10, false)
+	var visual := Node3D.new()
+	visual.name = "SoldierVisual"
+	body.add_child(visual)
+	var is_host_avatar := id == 1
+	var team_tint := Color(0.72, 0.86, 0.72) if is_host_avatar else Color(0.68, 0.76, 0.58)
+	var uniform := Mats.camo(team_tint)
+	var armor := Mats.vest(Color(1.12, 1.16, 1.05) if is_host_avatar else Color(1.32, 1.12, 0.86))
+	var polymer := Mats.polymer(Color(0.35, 0.40, 0.42))
+	Kit.bevel_box(visual, Vector3(0.34, 0.18, 0.26), Vector3(0, 0.94, 0), armor, Vector3.ZERO, 0.015, false)
+	Kit.bevel_box(visual, Vector3(0.48, 0.48, 0.27), Vector3(0, 1.30, 0), uniform, Vector3.ZERO, 0.02, false)
+	Kit.bevel_box(visual, Vector3(0.50, 0.42, 0.31), Vector3(0, 1.30, 0), armor, Vector3.ZERO, 0.018, false)
+	Kit.bevel_box(visual, Vector3(0.28, 0.30, 0.05), Vector3(0, 1.31, -0.18), polymer, Vector3.ZERO, 0.01, false)
+	for side in [-1.0, 1.0]:
+		Kit.bevel_box(visual, Vector3(0.17, 0.43, 0.18), Vector3(side * 0.12, 0.58, 0), uniform, Vector3.ZERO, 0.012, false)
+		Kit.bevel_box(visual, Vector3(0.14, 0.34, 0.16), Vector3(side * 0.12, 0.34, 0), uniform, Vector3.ZERO, 0.01, false)
+		Kit.bevel_box(visual, Vector3(0.15, 0.12, 0.055), Vector3(side * 0.12, 0.43, -0.11), polymer, Vector3.ZERO, 0.008, false)
+		Kit.bevel_box(visual, Vector3(0.14, 0.28, 0.15), Vector3(side * 0.30, 1.34, 0), uniform, Vector3(0, 0, side * -12.0), 0.01, false)
+		Kit.bevel_box(visual, Vector3(0.12, 0.25, 0.14), Vector3(side * 0.31, 1.10, -0.03), armor, Vector3.ZERO, 0.008, false)
+		Kit.bevel_box(visual, Vector3(0.16, 0.11, 0.22), Vector3(side * 0.12, 0.16, -0.04), polymer, Vector3.ZERO, 0.01, false)
+	Kit.cyl(visual, 0.064, 0.12, Vector3(0, 1.60, 0), Mats.skin(), false, false, 12)
+	Kit.sphere(visual, 0.13, Vector3(0, 1.72, 0), Mats.skin(), Vector3(1.0, 1.08, 0.98), 12, false)
+	Kit.sphere(visual, 0.16, Vector3(0, 1.78, 0.015), Mats.camo(team_tint * Color(0.78, 0.82, 0.76)), Vector3(1.04, 0.76, 1.12), 12, false)
+	Kit.bevel_box(visual, Vector3(0.24, 0.055, 0.045), Vector3(0, 1.73, -0.115), polymer, Vector3.ZERO, 0.008, false)
+	Kit.bevel_box(visual, Vector3(0.085, 0.034, 0.014), Vector3(-0.055, 1.73, -0.145), Mats.polymer(Color(0.16, 0.28, 0.30)), Vector3.ZERO, 0.005, false)
+	Kit.bevel_box(visual, Vector3(0.085, 0.034, 0.014), Vector3(0.055, 1.73, -0.145), Mats.polymer(Color(0.16, 0.28, 0.30)), Vector3.ZERO, 0.005, false)
+	Kit.box(visual, Vector3(0.075, 0.075, 0.025), Vector3(-0.22, 1.43, -0.17), Mats.polymer(Color(0.15, 0.72, 0.38) if is_host_avatar else Color(0.86, 0.22, 0.15)), Vector3.ZERO, false)
+	var rifle := WeaponModels.build("rifle", false)
+	rifle.position = Vector3(0.16, 1.20, -0.30)
+	rifle.scale = Vector3.ONE * 0.7
+	visual.add_child(rifle)
 	body.position = Vector3(0, 0.05, -24 if id != 1 else 24)
 	body.rotation.y = PI if id != 1 else 0.0
 	body.set_meta("net_target_pos", body.position)
