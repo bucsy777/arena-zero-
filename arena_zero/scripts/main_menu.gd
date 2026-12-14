@@ -1,0 +1,282 @@
+extends Control
+
+var _coins_label: Label
+var _weapon_label: Label
+var _quality_btn: Button
+var _sens_label: Label
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	UI.make_background(self)
+
+	var root_margin := MarginContainer.new()
+	root_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root_margin.add_theme_constant_override("margin_left", 24)
+	root_margin.add_theme_constant_override("margin_right", 24)
+	root_margin.add_theme_constant_override("margin_top", 18)
+	root_margin.add_theme_constant_override("margin_bottom", 18)
+	add_child(root_margin)
+
+	var outer := VBoxContainer.new()
+	outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_theme_constant_override("separation", 12)
+	root_margin.add_child(outer)
+
+	# Верхняя горизонтальная панель: бренд, сложность, монеты и текущее оружие
+	var top_bar := UI.make_panel(Vector2(0, 0))
+	top_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer.add_child(top_bar)
+
+	var top_row := HBoxContainer.new()
+	top_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_row.add_theme_constant_override("separation", 14)
+	top_bar.add_child(top_row)
+
+	var title_box := VBoxContainer.new()
+	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_box.add_theme_constant_override("separation", 2)
+	top_row.add_child(title_box)
+
+	var tag := UI.make_label("TACTICAL 5v5 • 7 РАУНДОВ • 7 КАРТ • ЛЕГКО / СРЕДНЕ / СЛОЖНО", 13, UI.ACCENT)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title_box.add_child(tag)
+
+	var title := UI.make_label("ARENA ZERO", 36, UI.TEXT_MAIN)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title_box.add_child(title)
+
+	var diff_lbl := UI.make_label("Сложность: %s" % str(GameState.get_difficulty().get("name", "Средне")), 20, UI.ACCENT)
+	top_row.add_child(diff_lbl)
+
+	_coins_label = UI.make_label("Монеты: %d" % GameState.coins, 20, UI.GOLD)
+	top_row.add_child(_coins_label)
+
+	var eq_name: String = GameState.WEAPONS[GameState.equipped].name
+	_weapon_label = UI.make_label("Оружие: %s" % eq_name, 20, UI.TEXT_MUTED)
+	top_row.add_child(_weapon_label)
+
+	# Основной горизонтальный ряд на весь экран
+	var cols := HBoxContainer.new()
+	cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cols.add_theme_constant_override("separation", 16)
+	outer.add_child(cols)
+
+	# Левая колонка: карта, сложность ботов, сеть и запуск боя
+	var left_card := UI.make_panel(Vector2(0, 0))
+	left_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cols.add_child(left_card)
+
+	var left_box := VBoxContainer.new()
+	left_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_box.add_theme_constant_override("separation", 10)
+	left_card.add_child(left_box)
+
+	left_box.add_child(UI.make_label("КАРТА (7 ЛОКАЦИЙ)", 15, UI.ACCENT))
+
+	var map_row := HBoxContainer.new()
+	map_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	map_row.add_theme_constant_override("separation", 10)
+	left_box.add_child(map_row)
+
+	var map_prev := UI.make_button("<", Vector2(58, 50), 22, false)
+	var map_lbl := UI.make_label("", 22, UI.TEXT_MAIN)
+	map_lbl.custom_minimum_size = Vector2(260, 50)
+	var map_next := UI.make_button(">", Vector2(58, 50), 22, false)
+
+	var refresh_map := func():
+		var m: Dictionary = GameState.get_selected_map()
+		map_lbl.text = "%s" % str(m.get("name", "Арена"))
+
+	var cycle_map := func(dir: int):
+		var idx := 0
+		for i in range(GameState.MAPS.size()):
+			if str(GameState.MAPS[i].get("id", "")) == GameState.selected_map_id:
+				idx = i
+				break
+		var next_idx := (idx + dir + GameState.MAPS.size()) % GameState.MAPS.size()
+		GameState.select_map(str(GameState.MAPS[next_idx].get("id", "arena")))
+		refresh_map.call()
+
+	map_prev.pressed.connect(func(): cycle_map.call(-1))
+	map_next.pressed.connect(func(): cycle_map.call(1))
+	refresh_map.call()
+
+	map_row.add_child(map_prev)
+	map_row.add_child(map_lbl)
+	map_row.add_child(map_next)
+
+	left_box.add_child(UI.make_label("СЛОЖНОСТЬ БОТОВ (СОЛО И 5v5)", 15, UI.ACCENT))
+
+	var diff_row := HBoxContainer.new()
+	diff_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	diff_row.add_theme_constant_override("separation", 8)
+	left_box.add_child(diff_row)
+
+	var easy_btn := UI.make_button("ЛЕГКО", Vector2(124, 46), 17, GameState.bot_difficulty == "easy")
+	var med_btn := UI.make_button("СРЕДНЕ", Vector2(124, 46), 17, GameState.bot_difficulty == "medium")
+	var hard_btn := UI.make_button("СЛОЖНО", Vector2(124, 46), 17, GameState.bot_difficulty == "hard")
+	diff_row.add_child(easy_btn)
+	diff_row.add_child(med_btn)
+	diff_row.add_child(hard_btn)
+
+	var sync_diff_btns := func():
+		easy_btn.button_pressed = (GameState.bot_difficulty == "easy")
+		med_btn.button_pressed = (GameState.bot_difficulty == "medium")
+		hard_btn.button_pressed = (GameState.bot_difficulty == "hard")
+		diff_lbl.text = "Сложность: %s" % str(GameState.get_difficulty().get("name", "Средне"))
+
+	easy_btn.pressed.connect(func():
+		GameState.select_difficulty("easy")
+		sync_diff_btns.call())
+	med_btn.pressed.connect(func():
+		GameState.select_difficulty("medium")
+		sync_diff_btns.call())
+	hard_btn.pressed.connect(func():
+		GameState.select_difficulty("hard")
+		sync_diff_btns.call())
+
+	var lan_status := UI.make_label("Ваш IP в сети: %s" % GameState.get_local_ipv4(), 15, UI.TEXT_MUTED)
+	left_box.add_child(lan_status)
+
+	var net_row := HBoxContainer.new()
+	net_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	net_row.add_theme_constant_override("separation", 8)
+	left_box.add_child(net_row)
+
+	var solo_btn := UI.make_button("СОЛО 5v5", Vector2(130, 44), 17, GameState.net_mode == "solo")
+	var host_btn := UI.make_button("ХОСТ", Vector2(120, 44), 17, GameState.net_mode == "host")
+	var join_btn := UI.make_button("К ДРУГУ", Vector2(130, 44), 17, GameState.net_mode == "client")
+	net_row.add_child(solo_btn)
+	net_row.add_child(host_btn)
+	net_row.add_child(join_btn)
+
+	var ip_input := LineEdit.new()
+	ip_input.custom_minimum_size = Vector2(0, 40)
+	ip_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ip_input.placeholder_text = "IP хоста в 1 сети (напр. 192.168.1.45)"
+	ip_input.text = GameState.lan_ip
+	ip_input.visible = (GameState.net_mode == "client")
+	left_box.add_child(ip_input)
+
+	var update_net_ui := func():
+		ip_input.visible = (GameState.net_mode == "client")
+		lan_status.text = "Порт 24567 • Ваш IP: %s" % GameState.get_local_ipv4() if GameState.net_mode == "host" else "Ваш IP в сети: %s" % GameState.get_local_ipv4()
+
+	solo_btn.pressed.connect(func():
+		GameState.net_mode = "solo"
+		update_net_ui.call())
+	host_btn.pressed.connect(func():
+		GameState.net_mode = "host"
+		update_net_ui.call())
+	join_btn.pressed.connect(func():
+		GameState.net_mode = "client"
+		update_net_ui.call())
+
+	var spacer_l := Control.new()
+	spacer_l.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_box.add_child(spacer_l)
+
+	var play := UI.make_button("ИГРАТЬ (5v5 • 7 РАУНДОВ)", Vector2(0, 62), 24, true)
+	play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	play.pressed.connect(func():
+		GameState.lan_ip = ip_input.text.strip_edges()
+		get_tree().change_scene_to_file("res://scenes/game.tscn"))
+	left_box.add_child(play)
+
+	# Правая колонка: арсенал, чувствительность, режимы кнопок, графика и выход
+	var right_card := UI.make_panel(Vector2(0, 0))
+	right_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cols.add_child(right_card)
+
+	var right_box := VBoxContainer.new()
+	right_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_box.add_theme_constant_override("separation", 10)
+	right_card.add_child(right_box)
+
+	right_box.add_child(UI.make_label("АРСЕНАЛ И НАСТРОЙКИ УПРАВЛЕНИЯ", 15, UI.ACCENT))
+
+	var shop := UI.make_button("МАГАЗИН ОРУЖИЯ", Vector2(0, 54), 21, false)
+	shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/shop.tscn"))
+	right_box.add_child(shop)
+
+	var sens_row := HBoxContainer.new()
+	sens_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sens_row.add_theme_constant_override("separation", 8)
+	right_box.add_child(sens_row)
+
+	var minus_btn := UI.make_button("-", Vector2(60, 48), 24, false)
+	minus_btn.pressed.connect(func():
+		GameState.set_sensitivity(GameState.sensitivity - 0.5)
+		_refresh_sens())
+	sens_row.add_child(minus_btn)
+
+	var sens_panel := UI.make_panel(Vector2(0, 48))
+	sens_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sens_row.add_child(sens_panel)
+	_sens_label = UI.make_label("", 19, UI.TEXT_MAIN)
+	sens_panel.add_child(_sens_label)
+
+	var plus_btn := UI.make_button("+", Vector2(60, 48), 24, false)
+	plus_btn.pressed.connect(func():
+		GameState.set_sensitivity(GameState.sensitivity + 0.5)
+		_refresh_sens())
+	sens_row.add_child(plus_btn)
+
+	var toggles_row := HBoxContainer.new()
+	toggles_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	toggles_row.add_theme_constant_override("separation", 8)
+	right_box.add_child(toggles_row)
+
+	var crouch_btn := UI.make_button(_crouch_text(), Vector2(0, 48), 17, false)
+	crouch_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	crouch_btn.pressed.connect(func():
+		GameState.crouch_toggle = not GameState.crouch_toggle
+		GameState.save_game()
+		crouch_btn.text = _crouch_text())
+	toggles_row.add_child(crouch_btn)
+
+	var lean_btn := UI.make_button(_lean_text(), Vector2(0, 48), 17, false)
+	lean_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lean_btn.pressed.connect(func():
+		GameState.lean_toggle = not GameState.lean_toggle
+		GameState.save_game()
+		lean_btn.text = _lean_text())
+	toggles_row.add_child(lean_btn)
+
+	_quality_btn = UI.make_button(_quality_text(), Vector2(0, 48), 19, false)
+	_quality_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_quality_btn.pressed.connect(func():
+		GameState.high_quality = not GameState.high_quality
+		GameState.save_game()
+		_quality_btn.text = _quality_text())
+	right_box.add_child(_quality_btn)
+
+	var spacer_r := Control.new()
+	spacer_r.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_box.add_child(spacer_r)
+
+	var quit := UI.make_button("ВЫХОД", Vector2(0, 48), 19, false)
+	quit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	quit.pressed.connect(func(): get_tree().quit())
+	right_box.add_child(quit)
+
+	_refresh_sens()
+
+func _refresh_sens() -> void:
+	_sens_label.text = "Сенса: %.1f (1–4)" % GameState.sensitivity
+
+func _crouch_text() -> String:
+	return "Присед: " + ("фикс." if GameState.crouch_toggle else "зажим")
+
+func _lean_text() -> String:
+	return "Наклон: " + ("фикс." if GameState.lean_toggle else "зажим")
+
+func _quality_text() -> String:
+	return "Графика: " + ("высокая" if GameState.high_quality else "FPS буст")
