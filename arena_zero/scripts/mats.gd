@@ -63,8 +63,8 @@ static func steel() -> StandardMaterial3D:
 static func polymer(tint: Color = Color(1.1, 1.12, 1.16)) -> StandardMaterial3D:
 	return _make("poly", "fabric_dark.png", "", 8.0, tint, 0.52, 0.12, 1.0, 0.16, false)
 
-static func vest() -> StandardMaterial3D:
-	return _make("vest", "fabric_dark.png", "", 6.0, Color(1.55, 1.65, 1.35), 0.78, 0.05, 1.0, 0.18, false)
+static func vest(tint: Color = Color(1.55, 1.65, 1.35)) -> StandardMaterial3D:
+	return _make("vest", "fabric_dark.png", "", 6.0, tint, 0.78, 0.05, 1.0, 0.18, false)
 
 static func emissive(color: Color, energy: float = 2.2) -> StandardMaterial3D:
 	var key := "emis" + color.to_html() + str(energy)

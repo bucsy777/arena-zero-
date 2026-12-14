@@ -105,6 +105,22 @@ func set_weapon(id: String) -> void:
 	_gun.position = _gun_ads if is_aiming else _gun_hip
 	stats_changed.emit()
 
+func apply_pickup(kind: String) -> bool:
+	if not active:
+		return false
+	if kind == "medkit":
+		if health >= MAX_HEALTH:
+			return false
+		health = minf(MAX_HEALTH, health + 30.0)
+	else:
+		var mag_size := int(weapon.get("mag", 0))
+		if ammo >= mag_size:
+			return false
+		ammo = mini(mag_size, ammo + maxi(1, ceili(float(mag_size) * 0.4)))
+		reloading = false
+	stats_changed.emit()
+	return true
+
 func start_reload() -> void:
 	if not active or reloading or ammo == int(weapon.mag):
 		return

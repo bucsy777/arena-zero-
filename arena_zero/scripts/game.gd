@@ -754,11 +754,29 @@ func _on_bot_died(bot: Bot, _bot_weapon: String, was_headshot: bool) -> void:
 	best_killstreak = maxi(best_killstreak, killstreak)
 	if was_headshot:
 		headshot_kills += 1
+	if randf() < 0.48:
+		var kind := "medkit" if player.health <= 65.0 and randf() < 0.7 else "ammo"
+		call_deferred("_spawn_supply_drop", bot.global_position, kind)
 	var victim_name := str(bot.get_meta("callsign", "Бот"))
 	var my_weapon := str(GameState.WEAPONS[player.weapon_id].name)
 	_push_killfeed("Вы", my_weapon, victim_name + " [ВРАГ]", was_headshot)
 	_refresh_hud()
 	_check_round_state_5v5()
+
+func _spawn_supply_drop(drop_position: Vector3, kind: String) -> void:
+	if finished:
+		return
+	var pickup := ArenaPickup.new()
+	pickup.setup(kind)
+	pickup.position = drop_position
+	pickup.collected.connect(_on_supply_collected)
+	add_child(pickup)
+
+func _on_supply_collected(kind: String) -> void:
+	if kind == "medkit":
+		_push_killfeed("ПОДБОР", "МЕДКОМПЛЕКТ", "+30 HP", false)
+	else:
+		_push_killfeed("ПОДБОР", "БОЕПРИПАСЫ", "МАГАЗИН ПОПОЛНЕН", false)
 
 var _alive_enemies: Array[Bot] = []
 var _alive_allies: Array[Bot] = []

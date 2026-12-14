@@ -75,10 +75,14 @@ func _collect_meshes(n: Node) -> void:
 func _build_model() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
-	var camo := Mats.camo()
-	var pants := Mats.camo(Color(0.72, 0.78, 0.72))
-	var helmet_mat := Mats.camo(Color(0.62, 0.68, 0.62))
-	var vest := Mats.vest()
+	var alpha_palettes := [Color(0.76, 0.88, 0.70), Color(0.68, 0.80, 0.91), Color(0.88, 0.78, 0.60)]
+	var bravo_palettes := [Color(0.61, 0.72, 0.48), Color(0.70, 0.66, 0.54), Color(0.61, 0.68, 0.73)]
+	var uniform_tint: Color = alpha_palettes.pick_random() if team == "alpha" else bravo_palettes.pick_random()
+	var camo := Mats.camo(uniform_tint)
+	var pants := Mats.camo(uniform_tint * Color(0.84, 0.86, 0.82))
+	var helmet_mat := Mats.camo(uniform_tint * Color(0.76, 0.80, 0.74))
+	var vest_tint := Color(1.12, 1.18, 1.06) if team == "alpha" else Color(1.30, 1.13, 0.88)
+	var vest := Mats.vest(vest_tint)
 	var skin := Mats.skin()
 	var steel := Mats.steel()
 	var poly := Mats.polymer()
