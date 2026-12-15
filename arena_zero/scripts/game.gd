@@ -608,8 +608,9 @@ func _resolve_pvp_shot(shooter_id: int, origin: Vector3, direction: Vector3, dam
 			target_node = collider as Node3D
 		if target_id <= 0 or target_id == shooter_id or target_node == null:
 			continue
-		var headshot := hit.position.y - target_node.global_position.y > 1.42
-		var dealt := damage * (head_mult if headshot else 1.0)
+		var hit_position: Vector3 = hit.get("position", Vector3.ZERO)
+		var headshot: bool = hit_position.y - target_node.global_position.y > 1.42
+		var dealt: float = damage * (head_mult if headshot else 1.0)
 		var old_health := float(_network_peer_health.get(target_id, 100.0))
 		var new_health := maxf(0.0, old_health - dealt)
 		_network_peer_health[target_id] = new_health
@@ -618,9 +619,9 @@ func _resolve_pvp_shot(shooter_id: int, origin: Vector3, direction: Vector3, dam
 		else:
 			rpc_id(target_id, "_rpc_apply_pvp_damage", dealt)
 		if shooter_id == 1:
-			player.hit_confirmed.emit(headshot, dealt, hit.position)
+			player.hit_confirmed.emit(headshot, dealt, hit_position)
 		else:
-			rpc_id(shooter_id, "_rpc_pvp_hit_confirmed", headshot, dealt, hit.position)
+			rpc_id(shooter_id, "_rpc_pvp_hit_confirmed", headshot, dealt, hit_position)
 		if new_health <= 0.0:
 			_end_pvp_round(shooter_id, headshot)
 			return
