@@ -68,6 +68,40 @@ static func make_button(text: String, min_size: Vector2 = Vector2(360, 76), font
     b.add_theme_stylebox_override("disabled", disabled)
     return b
 
+static func add_icon_button(button: Button, icon_kind: String, label_text: String = "", icon_size: float = 30.0) -> void:
+	button.text = ""
+	var row := HBoxContainer.new()
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 8.0
+	row.offset_right = -8.0
+	row.offset_top = 2.0
+	row.offset_bottom = -2.0
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(row)
+	var icon := MenuIcon.new()
+	icon.icon_kind = icon_kind
+	icon.custom_minimum_size = Vector2(icon_size, icon_size)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(icon)
+	if not label_text.is_empty():
+		var label := Label.new()
+		label.name = "ButtonCaption"
+		label.text = label_text
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.add_theme_font_size_override("font_size", 16)
+		label.add_theme_color_override("font_color", TEXT_MAIN)
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(label)
+
+static func set_icon_button_text(button: Button, label_text: String) -> void:
+	var caption := button.find_child("ButtonCaption", true, false) as Label
+	if caption != null:
+		caption.text = label_text
+	else:
+		button.text = label_text
+
 static func make_panel(min_size: Vector2 = Vector2.ZERO) -> PanelContainer:
     var p := PanelContainer.new()
     if min_size != Vector2.ZERO:

@@ -33,6 +33,13 @@ func _ready() -> void:
 	top_row.add_theme_constant_override("separation", 14)
 	top_bar.add_child(top_row)
 
+	var brand_icon := MenuIcon.new()
+	brand_icon.icon_kind = "target"
+	brand_icon.custom_minimum_size = Vector2(58, 58)
+	brand_icon.tint = UI.ACCENT
+	brand_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_row.add_child(brand_icon)
+
 	var title_box := VBoxContainer.new()
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_box.add_theme_constant_override("separation", 2)
@@ -75,17 +82,30 @@ func _ready() -> void:
 	left_box.add_theme_constant_override("separation", 10)
 	left_card.add_child(left_box)
 
-	left_box.add_child(UI.make_label("КАРТА (7 ЛОКАЦИЙ)", 15, UI.ACCENT))
+	var map_heading := HBoxContainer.new()
+	map_heading.alignment = BoxContainer.ALIGNMENT_CENTER
+	map_heading.add_theme_constant_override("separation", 8)
+	left_box.add_child(map_heading)
+	var map_icon := MenuIcon.new()
+	map_icon.icon_kind = "map"
+	map_icon.custom_minimum_size = Vector2(23, 23)
+	map_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	map_heading.add_child(map_icon)
+	map_heading.add_child(UI.make_label("КАРТА • 7 ЛОКАЦИЙ", 15, UI.ACCENT))
 
 	var map_row := HBoxContainer.new()
 	map_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	map_row.add_theme_constant_override("separation", 10)
 	left_box.add_child(map_row)
 
-	var map_prev := UI.make_button("<", Vector2(58, 50), 22, false)
+	var map_prev := UI.make_button("", Vector2(58, 50), 22, false)
+	UI.add_icon_button(map_prev, "prev", "", 25.0)
+	map_prev.tooltip_text = "Предыдущая карта"
 	var map_lbl := UI.make_label("", 22, UI.TEXT_MAIN)
 	map_lbl.custom_minimum_size = Vector2(260, 50)
-	var map_next := UI.make_button(">", Vector2(58, 50), 22, false)
+	var map_next := UI.make_button("", Vector2(58, 50), 22, false)
+	UI.add_icon_button(map_next, "next", "", 25.0)
+	map_next.tooltip_text = "Следующая карта"
 
 	var refresh_map := func():
 		var m: Dictionary = GameState.get_selected_map()
@@ -139,6 +159,17 @@ func _ready() -> void:
 		GameState.select_difficulty("hard")
 		sync_diff_btns.call())
 
+	var mode_heading := HBoxContainer.new()
+	mode_heading.alignment = BoxContainer.ALIGNMENT_CENTER
+	mode_heading.add_theme_constant_override("separation", 8)
+	left_box.add_child(mode_heading)
+	var net_icon := MenuIcon.new()
+	net_icon.icon_kind = "host"
+	net_icon.custom_minimum_size = Vector2(22, 22)
+	net_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mode_heading.add_child(net_icon)
+	mode_heading.add_child(UI.make_label("РЕЖИМ • СОЛО И LAN 1v1", 14, UI.ACCENT))
+
 	var lan_status := UI.make_label("Ваш IP в сети: %s" % GameState.get_local_ipv4(), 15, UI.TEXT_MUTED)
 	left_box.add_child(lan_status)
 
@@ -147,9 +178,15 @@ func _ready() -> void:
 	net_row.add_theme_constant_override("separation", 8)
 	left_box.add_child(net_row)
 
-	var solo_btn := UI.make_button("СОЛО БОТЫ", Vector2(130, 44), 16, GameState.net_mode == "solo")
-	var host_btn := UI.make_button("ХОСТ 1v1", Vector2(120, 44), 16, GameState.net_mode == "host")
-	var join_btn := UI.make_button("ВХОД 1v1", Vector2(130, 44), 16, GameState.net_mode == "client")
+	var solo_btn := UI.make_button("", Vector2(130, 54), 16, GameState.net_mode == "solo")
+	var host_btn := UI.make_button("", Vector2(120, 54), 16, GameState.net_mode == "host")
+	var join_btn := UI.make_button("", Vector2(130, 54), 16, GameState.net_mode == "client")
+	UI.add_icon_button(solo_btn, "target", "СОЛО", 28.0)
+	UI.add_icon_button(host_btn, "host", "ХОСТ", 28.0)
+	UI.add_icon_button(join_btn, "friend", "ДРУГ", 28.0)
+	solo_btn.tooltip_text = "Одиночная игра против ботов"
+	host_btn.tooltip_text = "Создать LAN-матч 1 на 1"
+	join_btn.tooltip_text = "Подключиться к другу по LAN"
 	net_row.add_child(solo_btn)
 	net_row.add_child(host_btn)
 	net_row.add_child(join_btn)
@@ -180,7 +217,8 @@ func _ready() -> void:
 	spacer_l.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left_box.add_child(spacer_l)
 
-	var play := UI.make_button("ИГРАТЬ • 7 РАУНДОВ", Vector2(0, 62), 24, true)
+	var play := UI.make_button("", Vector2(0, 62), 24, true)
+	UI.add_icon_button(play, "target", "ИГРАТЬ • 7 РАУНДОВ", 34.0)
 	play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	play.pressed.connect(func():
 		GameState.lan_ip = ip_input.text.strip_edges()
@@ -199,9 +237,19 @@ func _ready() -> void:
 	right_box.add_theme_constant_override("separation", 10)
 	right_card.add_child(right_box)
 
-	right_box.add_child(UI.make_label("АРСЕНАЛ И НАСТРОЙКИ УПРАВЛЕНИЯ", 15, UI.ACCENT))
+	var right_heading := HBoxContainer.new()
+	right_heading.alignment = BoxContainer.ALIGNMENT_CENTER
+	right_heading.add_theme_constant_override("separation", 8)
+	right_box.add_child(right_heading)
+	var arsenal_icon := MenuIcon.new()
+	arsenal_icon.icon_kind = "shop"
+	arsenal_icon.custom_minimum_size = Vector2(24, 24)
+	arsenal_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right_heading.add_child(arsenal_icon)
+	right_heading.add_child(UI.make_label("АРСЕНАЛ И НАСТРОЙКИ", 15, UI.ACCENT))
 
-	var shop := UI.make_button("МАГАЗИН ОРУЖИЯ", Vector2(0, 54), 21, false)
+	var shop := UI.make_button("", Vector2(0, 54), 21, false)
+	UI.add_icon_button(shop, "shop", "АРСЕНАЛ", 30.0)
 	shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shop.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/shop.tscn"))
 	right_box.add_child(shop)
@@ -234,34 +282,37 @@ func _ready() -> void:
 	toggles_row.add_theme_constant_override("separation", 8)
 	right_box.add_child(toggles_row)
 
-	var crouch_btn := UI.make_button(_crouch_text(), Vector2(0, 48), 17, false)
+	var crouch_btn := UI.make_button("", Vector2(0, 48), 17, false)
+	UI.add_icon_button(crouch_btn, "crouch", _crouch_text(), 22.0)
 	crouch_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	crouch_btn.pressed.connect(func():
 		GameState.crouch_toggle = not GameState.crouch_toggle
 		GameState.save_game()
-		crouch_btn.text = _crouch_text())
+		UI.set_icon_button_text(crouch_btn, _crouch_text()))
 	toggles_row.add_child(crouch_btn)
 
-	var lean_btn := UI.make_button(_lean_text(), Vector2(0, 48), 17, false)
+	var lean_btn := UI.make_button("", Vector2(0, 48), 17, false)
+	UI.add_icon_button(lean_btn, "lean", _lean_text(), 22.0)
 	lean_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lean_btn.pressed.connect(func():
 		GameState.lean_toggle = not GameState.lean_toggle
 		GameState.save_game()
-		lean_btn.text = _lean_text())
+		UI.set_icon_button_text(lean_btn, _lean_text()))
 	toggles_row.add_child(lean_btn)
 
 	var gyro_row := HBoxContainer.new()
 	gyro_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gyro_row.add_theme_constant_override("separation", 6)
 	right_box.add_child(gyro_row)
-	var gyro_toggle_btn := UI.make_button("ГИРО: " + ("ВКЛ" if GameState.gyro_enabled else "ВЫКЛ"), Vector2(0, 46), 16, GameState.gyro_enabled)
+	var gyro_toggle_btn := UI.make_button("", Vector2(0, 46), 16, GameState.gyro_enabled)
+	UI.add_icon_button(gyro_toggle_btn, "gyro", "ГИРО: " + ("ВКЛ" if GameState.gyro_enabled else "ВЫКЛ"), 24.0)
 	gyro_toggle_btn.toggle_mode = true
 	gyro_toggle_btn.button_pressed = GameState.gyro_enabled
 	gyro_toggle_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gyro_toggle_btn.pressed.connect(func():
 		GameState.gyro_enabled = not GameState.gyro_enabled
 		GameState.save_game()
-		gyro_toggle_btn.text = "ГИРО: " + ("ВКЛ" if GameState.gyro_enabled else "ВЫКЛ")
+		UI.set_icon_button_text(gyro_toggle_btn, "ГИРО: " + ("ВКЛ" if GameState.gyro_enabled else "ВЫКЛ"))
 		gyro_toggle_btn.button_pressed = GameState.gyro_enabled)
 	gyro_row.add_child(gyro_toggle_btn)
 	var gyro_value := UI.make_label("%.1fx" % GameState.gyro_sensitivity, 17, UI.TEXT_MAIN)
@@ -278,19 +329,21 @@ func _ready() -> void:
 		gyro_value.text = "%.1fx" % GameState.gyro_sensitivity)
 	gyro_row.add_child(gyro_plus)
 
-	_quality_btn = UI.make_button(_quality_text(), Vector2(0, 48), 19, false)
+	_quality_btn = UI.make_button("", Vector2(0, 48), 19, false)
+	UI.add_icon_button(_quality_btn, "quality", _quality_text(), 24.0)
 	_quality_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_quality_btn.pressed.connect(func():
 		GameState.high_quality = not GameState.high_quality
 		GameState.save_game()
-		_quality_btn.text = _quality_text())
+		UI.set_icon_button_text(_quality_btn, _quality_text()))
 	right_box.add_child(_quality_btn)
 
 	var spacer_r := Control.new()
 	spacer_r.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right_box.add_child(spacer_r)
 
-	var quit := UI.make_button("ВЫХОД", Vector2(0, 48), 19, false)
+	var quit := UI.make_button("", Vector2(0, 48), 19, false)
+	UI.add_icon_button(quit, "exit", "ВЫХОД", 26.0)
 	quit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	quit.pressed.connect(func(): get_tree().quit())
 	right_box.add_child(quit)

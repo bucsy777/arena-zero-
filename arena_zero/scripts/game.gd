@@ -847,19 +847,32 @@ func _build_hud() -> void:
 		lean_hud_btn.text = "Накл: " + ("Фикс" if GameState.lean_toggle else "Зажим"))
 	top_btns.add_child(lean_hud_btn)
 
-	# Killfeed top-right under ammo
+	# Compact combat log under the top HUD, away from the touch controls.
+	var killfeed_title := UI.make_label("БОЕВОЙ ЖУРНАЛ  /  KILLFEED", 12, UI.TEXT_MUTED)
+	killfeed_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	killfeed_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(killfeed_title)
+	killfeed_title.anchor_left = 1.0
+	killfeed_title.anchor_right = 1.0
+	killfeed_title.anchor_top = 0.0
+	killfeed_title.anchor_bottom = 0.0
+	killfeed_title.offset_left = -356.0
+	killfeed_title.offset_right = -20.0
+	killfeed_title.offset_top = 108.0
+	killfeed_title.offset_bottom = 130.0
+
 	killfeed_box = VBoxContainer.new()
-	killfeed_box.add_theme_constant_override("separation", 6)
+	killfeed_box.add_theme_constant_override("separation", 5)
 	killfeed_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(killfeed_box)
 	killfeed_box.anchor_left = 1.0
 	killfeed_box.anchor_right = 1.0
 	killfeed_box.anchor_top = 0.0
 	killfeed_box.anchor_bottom = 0.0
-	killfeed_box.offset_left = -390.0
-	killfeed_box.offset_right = -24.0
-	killfeed_box.offset_top = 62.0
-	killfeed_box.offset_bottom = 260.0
+	killfeed_box.offset_left = -356.0
+	killfeed_box.offset_right = -20.0
+	killfeed_box.offset_top = 132.0
+	killfeed_box.offset_bottom = 324.0
 
 func _sens_label() -> String:
 	return "Сенса: %.1f" % GameState.sensitivity
@@ -875,27 +888,68 @@ func _push_killfeed(killer: String, weapon_name: String, victim: String, was_hea
 		return
 	var entry := PanelContainer.new()
 	entry.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.06, 0.08, 0.12, 0.78)
-	st.border_color = Color(1.0, 0.82, 0.15, 0.75) if was_headshot else Color(1.0, 0.44, 0.18, 0.55)
-	st.set_border_width_all(1)
-	st.set_corner_radius_all(6)
-	st.content_margin_left = 10
-	st.content_margin_right = 10
-	st.content_margin_top = 4
-	st.content_margin_bottom = 4
-	entry.add_theme_stylebox_override("panel", st)
+	entry.custom_minimum_size = Vector2(0, 42)
+	var border := Color(1.0, 0.80, 0.25, 0.95) if was_headshot else UI.ACCENT
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.035, 0.05, 0.075, 0.90)
+	panel_style.border_color = border
+	panel_style.set_border_width_all(1)
+	panel_style.border_width_left = 4
+	panel_style.set_corner_radius_all(8)
+	panel_style.content_margin_left = 8
+	panel_style.content_margin_right = 8
+	panel_style.content_margin_top = 5
+	panel_style.content_margin_bottom = 5
+	entry.add_theme_stylebox_override("panel", panel_style)
 
-	var lbl := Label.new()
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	lbl.add_theme_font_size_override("font_size", 18)
-	lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.55) if was_headshot else Color(0.96, 0.97, 0.99))
-	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
-	lbl.add_theme_constant_override("outline_size", 3)
-	var hs_tag := " [ГОЛОВА]" if was_headshot else ""
-	lbl.text = "%s  [%s]%s  ☠ %s" % [killer, weapon_name, hs_tag, victim]
-	entry.add_child(lbl)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	entry.add_child(row)
+
+	var kill_icon := MenuIcon.new()
+	kill_icon.icon_kind = "headshot" if was_headshot else "kill"
+	kill_icon.tint = border
+	kill_icon.custom_minimum_size = Vector2(25, 25)
+	kill_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(kill_icon)
+
+	var killer_label := Label.new()
+	killer_label.text = killer
+	killer_label.custom_minimum_size.x = 58.0
+	killer_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	killer_label.add_theme_font_size_override("font_size", 14)
+	killer_label.add_theme_color_override("font_color", UI.TEXT_MAIN)
+	killer_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(killer_label)
+
+	var weapon_label := Label.new()
+	weapon_label.text = weapon_name
+	weapon_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	weapon_label.add_theme_font_size_override("font_size", 12)
+	weapon_label.add_theme_color_override("font_color", UI.TEXT_MUTED)
+	weapon_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(weapon_label)
+
+	var victim_label := Label.new()
+	victim_label.text = victim
+	victim_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	victim_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	victim_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	victim_label.clip_text = true
+	victim_label.add_theme_font_size_override("font_size", 13)
+	victim_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.30) if was_headshot else Color(0.82, 0.89, 0.97))
+	victim_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(victim_label)
+
+	if was_headshot:
+		var hs_badge := Label.new()
+		hs_badge.text = "HS"
+		hs_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		hs_badge.add_theme_font_size_override("font_size", 11)
+		hs_badge.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28))
+		hs_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(hs_badge)
 
 	killfeed_box.add_child(entry)
 	while killfeed_box.get_child_count() > 4:
@@ -903,8 +957,10 @@ func _push_killfeed(killer: String, weapon_name: String, victim: String, was_hea
 		killfeed_box.remove_child(oldest)
 		oldest.queue_free()
 
+	entry.modulate.a = 0.0
 	var tw := entry.create_tween()
-	tw.tween_interval(3.2)
+	tw.tween_property(entry, "modulate:a", 1.0, 0.16)
+	tw.tween_interval(3.4)
 	tw.tween_property(entry, "modulate:a", 0.0, 0.45)
 	tw.tween_callback(entry.queue_free)
 
